@@ -20,6 +20,8 @@ class Policy(Base):
     source_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     definition: Mapped[Dict[str, Any]] = mapped_column(JSON)
     priority: Mapped[int] = mapped_column(Integer, default=100, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default="*", index=True)
+    workspace: Mapped[str] = mapped_column(String(64), default="*", index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

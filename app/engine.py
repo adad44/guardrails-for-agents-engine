@@ -165,13 +165,25 @@ def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
     )
 
 
+def _scope_matches(scope_value: str, actual: str) -> bool:
+    return scope_value == "*" or scope_value == actual
+
+
 def evaluate_action(action: ActionRequest, policies: List[Policy]) -> DecisionResponse:
     action_data = _normalize_action(action)
     matched: List[MatchedPolicy] = []
 
+    action_tenant = str(action_data.get("context", {}).get("tenant_id", "default"))
+    action_workspace = str(action_data.get("context", {}).get("workspace", "default"))
+
     for policy in policies:
         if not policy.enabled:
             continue
+        if not _scope_matches(getattr(policy, "tenant_id", "*"), action_tenant):
+            continue
+        if not _scope_matches(getattr(policy, "workspace", "*"), action_workspace):
+            continue
+
         definition = policy.definition or {}
         if not _matches_policy(action_data, definition):
             continue

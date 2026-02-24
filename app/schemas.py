@@ -60,6 +60,8 @@ class PolicyCreate(BaseModel):
     name: str
     description: Optional[str] = None
     priority: int = 100
+    tenant_id: str = "*"
+    workspace: str = "*"
     enabled: bool = True
     policy_format: PolicyFormat = PolicyFormat.STRUCTURED
     definition: Optional[Union[StructuredPolicyDefinition, Dict[str, Any]]] = None
@@ -78,6 +80,8 @@ class PolicyUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     priority: Optional[int] = None
+    tenant_id: Optional[str] = None
+    workspace: Optional[str] = None
     enabled: Optional[bool] = None
     definition: Optional[Union[StructuredPolicyDefinition, Dict[str, Any]]] = None
 
@@ -87,6 +91,8 @@ class PolicyResponse(BaseModel):
     name: str
     description: Optional[str]
     priority: int
+    tenant_id: str
+    workspace: str
     enabled: bool
     policy_format: str
     definition: Dict[str, Any]
@@ -102,7 +108,7 @@ class ActionRequest(BaseModel):
     actor_id: Optional[str] = None
     timestamp: Optional[datetime] = None
     payload: Dict[str, Any] = Field(default_factory=dict)
-    context: Dict[str, Any] = Field(default_factory=dict)
+    context: Dict[str, Any] = Field(default_factory=lambda: {"tenant_id": "default", "workspace": "default"})
 
 
 class MatchedPolicy(BaseModel):
