@@ -109,6 +109,40 @@ def test_modify_returns_changes() -> None:
     assert result.modifications == {"redact_internal_ticket_ids": True}
 
 
+def test_trace_is_deterministic_and_includes_resolution_steps() -> None:
+    policies = [
+        _policy(
+            "B-002",
+            "Second policy",
+            100,
+            {
+                "action_types": ["transaction.create"],
+                "effect": "DENY",
+                "conditions": [{"field": "payload.amount", "operator": "gt", "value": 100}],
+                "reason": "blocked",
+            },
+        ),
+        _policy(
+            "A-001",
+            "First policy",
+            100,
+            {
+                "action_types": ["transaction.create"],
+                "effect": "ALLOW",
+                "conditions": [{"field": "payload.amount", "operator": "gt", "value": 100}],
+                "reason": "allow",
+            },
+        ),
+    ]
+
+    result = evaluate_action(ActionRequest(action_type="transaction.create", payload={"amount": 150}), policies)
+
+    evaluated_steps = [s for s in result.trace if s.step == "policy_evaluated"]
+    assert [s.details["policy_id"] for s in evaluated_steps] == ["A-001", "B-002"]
+    assert result.trace[-1].step == "resolve"
+    assert result.trace[-1].details["winner_policy_id"] == "B-002"
+
+
 def test_time_outside_denies() -> None:
     policies = [
         _policy(
