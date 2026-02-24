@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import pytest
+import httpx
 from fastapi.testclient import TestClient
+
+from app.core.config import settings
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -225,3 +228,29 @@ def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
     assert approval_result["decision"] == "REQUIRE_APPROVAL"
     assert approval_result["policy_id"] == "COM-EXT-001"
     assert approval_result["requires_approval"] is True
+
+
+def test_webhook_sent_for_deny_decision(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    called = {"count": 0}
+
+    def fake_post(*args, **kwargs):
+        called["count"] += 1
+        return httpx.Response(200)
+
+    settings.webhook_url = "https://example.test/webhook"
+    settings.webhook_events = ["DENY"]
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    client.post(
+        "/policies",
+        json={
+            "policy_id": "WEB-001",
+            "name": "deny",
+            "policy_format": "structured",
+            "definition": {"action_types": ["task.exec"], "effect": "DENY", "reason": "blocked"},
+        },
+    )
+    client.post("/evaluate", json={"action_type": "task.exec", "payload": {}})
+    assert called["count"] == 1
+
+    settings.webhook_url = ""

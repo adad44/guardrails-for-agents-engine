@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.engine import evaluate_action
 from app.models import AuditLog, Policy
+from app.notifications import notify_decision
 from app.policy_parser import (
     parse_json_policy,
     parse_natural_language_policy,
@@ -94,6 +95,7 @@ def evaluate(db: Session, action: ActionRequest) -> DecisionResponse:
     db.add(audit)
     db.commit()
 
+    notify_decision(action, result)
     return result
 
 

@@ -72,6 +72,10 @@ Environment variables use prefix `GUARDRAILS_`:
 - `GUARDRAILS_DATABASE_URL`
   - Default: `sqlite:///./guardrails.db`
   - Postgres example: `postgresql+psycopg://user:pass@localhost:5432/guardrails`
+- `GUARDRAILS_WEBHOOK_URL`
+  - Optional callback URL for decision notifications.
+- `GUARDRAILS_WEBHOOK_EVENTS`
+  - Default: `DENY,REQUIRE_APPROVAL`
 
 ## API
 
