@@ -66,6 +66,8 @@ Environment variables use prefix `GUARDRAILS_`:
 - `GUARDRAILS_DATABASE_URL`
   - Default: `sqlite:///./guardrails.db`
   - Postgres example: `postgresql+psycopg://user:pass@localhost:5432/guardrails`
+- `GUARDRAILS_ADMIN_API_KEY`
+  - Optional. If set, policy-management endpoints require `X-API-Key` and role-based access (`X-Role`: `viewer|editor|admin`).
 
 ## API
 

@@ -6,12 +6,16 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import settings
 from app.db import Base, get_db
 from app.main import app
 
 
 @pytest.fixture()
 def client() -> TestClient:
+    original_key = settings.admin_api_key
+    settings.admin_api_key = ""
+
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -32,6 +36,7 @@ def client() -> TestClient:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    settings.admin_api_key = original_key
 
 
 def test_create_policy_and_evaluate_deny(client: TestClient) -> None:
@@ -140,7 +145,8 @@ def test_audit_records_written(client: TestClient) -> None:
 
 
 def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
-    seed_resp = client.post("/seed")
+    settings.admin_api_key = "test-key"
+    seed_resp = client.post("/seed", headers={"X-API-Key": "test-key", "X-Role": "admin"})
     assert seed_resp.status_code == 200
 
     eval_force_push = client.post(
@@ -161,3 +167,39 @@ def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
     assert email_delete_result["decision"] == "REQUIRE_APPROVAL"
     assert email_delete_result["policy_id"] == "COM-EMAIL-001"
     assert email_delete_result["requires_approval"] is True
+    settings.admin_api_key = ""
+
+
+def test_policy_write_requires_editor_role(client: TestClient) -> None:
+    settings.admin_api_key = "test-key"
+    response = client.post(
+        "/policies",
+        headers={"X-API-Key": "test-key", "X-Role": "viewer"},
+        json={
+            "policy_id": "AUTH-001",
+            "name": "blocked",
+            "policy_format": "structured",
+            "definition": {"action_types": ["*"], "effect": "DENY", "reason": "blocked"},
+        },
+    )
+    assert response.status_code == 403
+    settings.admin_api_key = ""
+
+
+def test_policy_read_with_default_viewer_role(client: TestClient) -> None:
+    settings.admin_api_key = "test-key"
+    create_resp = client.post(
+        "/policies",
+        headers={"X-API-Key": "test-key", "X-Role": "editor"},
+        json={
+            "policy_id": "AUTH-002",
+            "name": "allow",
+            "policy_format": "structured",
+            "definition": {"action_types": ["*"], "effect": "ALLOW", "reason": "allowed"},
+        },
+    )
+    assert create_resp.status_code == 201
+
+    list_resp = client.get("/policies", headers={"X-API-Key": "test-key"})
+    assert list_resp.status_code == 200
+    settings.admin_api_key = ""

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.auth import require_policy_admin, require_policy_read, require_policy_write
 from app.db import Base, engine, get_db
 from app.schemas import (
     ActionRequest,
@@ -34,7 +35,11 @@ def health() -> HealthResponse:
 
 
 @app.post("/policies", response_model=PolicyResponse, status_code=status.HTTP_201_CREATED)
-def create_policy_endpoint(payload: PolicyCreate, db: Session = Depends(get_db)) -> PolicyResponse:
+def create_policy_endpoint(
+    payload: PolicyCreate,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_policy_write),
+) -> PolicyResponse:
     try:
         policy = create_policy(db, payload)
     except ValueError as exc:
@@ -43,12 +48,16 @@ def create_policy_endpoint(payload: PolicyCreate, db: Session = Depends(get_db))
 
 
 @app.get("/policies", response_model=list[PolicyResponse])
-def list_policies_endpoint(db: Session = Depends(get_db)) -> list[PolicyResponse]:
+def list_policies_endpoint(db: Session = Depends(get_db), _: None = Depends(require_policy_read)) -> list[PolicyResponse]:
     return [PolicyResponse.model_validate(p) for p in list_policies(db)]
 
 
 @app.get("/policies/{policy_id}", response_model=PolicyResponse)
-def get_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> PolicyResponse:
+def get_policy_endpoint(
+    policy_id: str,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_policy_read),
+) -> PolicyResponse:
     policy = get_policy(db, policy_id)
     if not policy:
         raise HTTPException(status_code=404, detail="Policy not found")
@@ -56,7 +65,12 @@ def get_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> Policy
 
 
 @app.patch("/policies/{policy_id}", response_model=PolicyResponse)
-def update_policy_endpoint(policy_id: str, payload: PolicyUpdate, db: Session = Depends(get_db)) -> PolicyResponse:
+def update_policy_endpoint(
+    policy_id: str,
+    payload: PolicyUpdate,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_policy_write),
+) -> PolicyResponse:
     policy = get_policy(db, policy_id)
     if not policy:
         raise HTTPException(status_code=404, detail="Policy not found")
@@ -69,7 +83,11 @@ def update_policy_endpoint(policy_id: str, payload: PolicyUpdate, db: Session = 
 
 
 @app.delete("/policies/{policy_id}", status_code=status.HTTP_204_NO_CONTENT)
-def disable_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> Response:
+def disable_policy_endpoint(
+    policy_id: str,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_policy_admin),
+) -> Response:
     policy = get_policy(db, policy_id)
     if not policy:
         raise HTTPException(status_code=404, detail="Policy not found")
@@ -95,7 +113,7 @@ def list_audit_logs_endpoint(
 
 
 @app.post("/seed", response_model=list[PolicyResponse])
-def seed_default_policies(db: Session = Depends(get_db)) -> list[PolicyResponse]:
+def seed_default_policies(db: Session = Depends(get_db), _: None = Depends(require_policy_admin)) -> list[PolicyResponse]:
     created: list[PolicyResponse] = []
     for policy in default_policies():
         if get_policy(db, policy.policy_id):
