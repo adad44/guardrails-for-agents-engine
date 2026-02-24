@@ -71,7 +71,10 @@ Environment variables use prefix `GUARDRAILS_`:
 
 - `GUARDRAILS_DATABASE_URL`
   - Default: `sqlite:///./guardrails.db`
+  - Supported schemes: `sqlite`, `postgresql`, `postgresql+psycopg`
   - Postgres example: `postgresql+psycopg://user:pass@localhost:5432/guardrails`
+- `GUARDRAILS_ENVIRONMENT`
+  - Allowed values: `dev`, `test`, `staging`, `prod`
 
 ## API
 
