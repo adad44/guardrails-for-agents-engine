@@ -225,3 +225,30 @@ def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
     assert approval_result["decision"] == "REQUIRE_APPROVAL"
     assert approval_result["policy_id"] == "COM-EXT-001"
     assert approval_result["requires_approval"] is True
+
+
+def test_security_headers_present(client: TestClient) -> None:
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert resp.headers["x-frame-options"] == "DENY"
+    assert resp.headers["referrer-policy"] == "no-referrer"
+
+
+def test_rate_limit_returns_429_when_exceeded(client: TestClient) -> None:
+    from app import main as app_main
+
+    old_limit = app_main.RATE_LIMIT_REQUESTS
+    old_window = app_main.RATE_LIMIT_WINDOW_SECONDS
+    app_main._request_buckets.clear()
+    app_main.RATE_LIMIT_REQUESTS = 2
+    app_main.RATE_LIMIT_WINDOW_SECONDS = 60
+
+    try:
+        assert client.get("/health").status_code == 200
+        assert client.get("/health").status_code == 200
+        assert client.get("/health").status_code == 429
+    finally:
+        app_main.RATE_LIMIT_REQUESTS = old_limit
+        app_main.RATE_LIMIT_WINDOW_SECONDS = old_window
+        app_main._request_buckets.clear()
