@@ -76,6 +76,8 @@ def test_priority_wins_in_conflicting_effects() -> None:
     assert result.decision == DecisionType.REQUIRE_APPROVAL
     assert result.policy_id == "FIN-002"
     assert result.requires_approval is True
+    assert result.explainability_chain[0]["policy_id"] == "FIN-002"
+    assert result.explainability_chain[0]["won"] is True
 
 
 def test_modify_returns_changes() -> None:

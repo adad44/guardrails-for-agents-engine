@@ -122,6 +122,7 @@ class DecisionResponse(BaseModel):
     requires_approval: bool = False
     modifications: Dict[str, Any] = Field(default_factory=dict)
     matched_policies: List[MatchedPolicy] = Field(default_factory=list)
+    explainability_chain: List[Dict[str, Any]] = Field(default_factory=list)
     explanation: str
 
 

@@ -148,6 +148,7 @@ Example response:
     "requires_approval": false,
     "modifications": {},
     "matched_policies": [],
+    "explainability_chain": [],
     "explanation": "Matched policies and resolved by priority/severity"
   }
 }

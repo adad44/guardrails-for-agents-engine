@@ -138,6 +138,7 @@ def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
             requires_approval=False,
             explanation="Action allowed by default because no policy conditions were triggered.",
             matched_policies=[],
+            explainability_chain=[],
         )
 
     sorted_by_priority = sorted(matched, key=lambda x: x.priority, reverse=True)
@@ -154,6 +155,18 @@ def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
         f"(DENY > REQUIRE_APPROVAL > MODIFY > ALLOW). Top priority={top_priority}; effects at this priority: {effect_set}."
     )
 
+    explainability_chain = [
+        {
+            "rank": idx + 1,
+            "policy_id": mp.policy_id,
+            "priority": mp.priority,
+            "effect": mp.effect.value,
+            "reason": mp.reason,
+            "won": mp.policy_id == winner.policy_id,
+        }
+        for idx, mp in enumerate(sorted_by_priority)
+    ]
+
     return DecisionResponse(
         decision=winner.effect,
         reason=winner.reason,
@@ -161,6 +174,7 @@ def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
         requires_approval=requires_approval,
         modifications=modifications if winner.effect == DecisionType.MODIFY else {},
         matched_policies=sorted_by_priority,
+        explainability_chain=explainability_chain,
         explanation=explanation,
     )
 
