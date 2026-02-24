@@ -153,6 +153,11 @@ Example response:
 }
 ```
 
+## Operations Docs
+
+- `docs/operations-runbook.md`
+- `docs/api-examples.md`
+
 ## Run Tests
 
 ```bash
