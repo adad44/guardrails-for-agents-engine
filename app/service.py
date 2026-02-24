@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.engine import evaluate_action
@@ -97,7 +99,24 @@ def evaluate(db: Session, action: ActionRequest) -> DecisionResponse:
     return result
 
 
-def list_audit_logs(db: Session, limit: int = 50) -> list[AuditLog]:
-    return list(
-        db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)).scalars().all()
-    )
+def list_audit_logs(
+    db: Session,
+    *,
+    limit: int = 50,
+    action_type: str | None = None,
+    decision: str | None = None,
+    start_time: datetime | None = None,
+    end_time: datetime | None = None,
+) -> list[AuditLog]:
+    query = select(AuditLog)
+
+    if action_type:
+        query = query.where(AuditLog.action_type == action_type)
+    if decision:
+        query = query.where(func.json_extract(AuditLog.decision, "$.decision") == decision)
+    if start_time:
+        query = query.where(AuditLog.created_at >= start_time)
+    if end_time:
+        query = query.where(AuditLog.created_at <= end_time)
+
+    return list(db.execute(query.order_by(AuditLog.created_at.desc()).limit(limit)).scalars().all())

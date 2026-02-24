@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -90,8 +91,20 @@ def evaluate_endpoint(action: ActionRequest, db: Session = Depends(get_db)) -> E
 def list_audit_logs_endpoint(
     db: Session = Depends(get_db),
     limit: int = Query(default=50, ge=1, le=500),
+    action_type: str | None = Query(default=None),
+    decision: str | None = Query(default=None, pattern="^(ALLOW|DENY|MODIFY|REQUIRE_APPROVAL)$"),
+    start_time: datetime | None = Query(default=None),
+    end_time: datetime | None = Query(default=None),
 ) -> list[AuditLogResponse]:
-    return [AuditLogResponse.model_validate(log) for log in list_audit_logs(db, limit=limit)]
+    logs = list_audit_logs(
+        db,
+        limit=limit,
+        action_type=action_type,
+        decision=decision,
+        start_time=start_time,
+        end_time=end_time,
+    )
+    return [AuditLogResponse.model_validate(log) for log in logs]
 
 
 @app.post("/seed", response_model=list[PolicyResponse])

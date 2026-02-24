@@ -225,3 +225,34 @@ def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
     assert approval_result["decision"] == "REQUIRE_APPROVAL"
     assert approval_result["policy_id"] == "COM-EXT-001"
     assert approval_result["requires_approval"] is True
+
+
+def test_audit_supports_action_and_decision_filters(client: TestClient) -> None:
+    client.post(
+        "/policies",
+        json={
+            "policy_id": "AUD-1",
+            "name": "Deny prod",
+            "priority": 200,
+            "policy_format": "structured",
+            "definition": {
+                "action_types": ["deploy.start"],
+                "effect": "DENY",
+                "conditions": [{"field": "payload.environment", "operator": "eq", "value": "prod"}],
+                "reason": "Block prod",
+            },
+        },
+    )
+
+    client.post("/evaluate", json={"action_type": "deploy.start", "payload": {"environment": "prod"}})
+    client.post("/evaluate", json={"action_type": "deploy.start", "payload": {"environment": "staging"}})
+
+    denied = client.get("/audit", params={"decision": "DENY"})
+    assert denied.status_code == 200
+    denied_entries = denied.json()
+    assert len(denied_entries) == 1
+    assert denied_entries[0]["decision"]["decision"] == "DENY"
+
+    by_action = client.get("/audit", params={"action_type": "deploy.start", "limit": 10})
+    assert by_action.status_code == 200
+    assert len(by_action.json()) == 2
