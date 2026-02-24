@@ -153,10 +153,15 @@ Example response:
 }
 ```
 
-## Run Tests
+## Run Quality Gates Locally
 
 ```bash
-pytest
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install ruff
+ruff check .
+PYTHONPATH=. pytest
 ```
 
 ## Notes on Natural Language Policies
