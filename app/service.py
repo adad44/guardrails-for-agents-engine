@@ -80,19 +80,20 @@ def update_policy(db: Session, policy: Policy, payload: PolicyUpdate) -> Policy:
     return policy
 
 
-def evaluate(db: Session, action: ActionRequest) -> DecisionResponse:
+def evaluate(db: Session, action: ActionRequest, simulation: bool = False) -> DecisionResponse:
     policies = list(db.execute(select(Policy).where(Policy.enabled.is_(True))).scalars().all())
     result = evaluate_action(action, policies)
 
-    audit = AuditLog(
-        action_id=action.action_id,
-        action_type=action.action_type,
-        action_payload=action.model_dump(mode="json"),
-        decision=result.model_dump(mode="json"),
-        matched_policies=[p.model_dump(mode="json") for p in result.matched_policies],
-    )
-    db.add(audit)
-    db.commit()
+    if not simulation:
+        audit = AuditLog(
+            action_id=action.action_id,
+            action_type=action.action_type,
+            action_payload=action.model_dump(mode="json"),
+            decision=result.model_dump(mode="json"),
+            matched_policies=[p.model_dump(mode="json") for p in result.matched_policies],
+        )
+        db.add(audit)
+        db.commit()
 
     return result
 

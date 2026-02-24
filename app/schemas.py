@@ -129,6 +129,12 @@ class EvaluationResponse(BaseModel):
     action_id: Optional[str]
     action_type: str
     result: DecisionResponse
+    mode: Literal["live", "simulation"] = "live"
+
+
+class ReplayResponse(BaseModel):
+    re_evaluated: int
+    decisions: List[EvaluationResponse]
 
 
 class AuditLogResponse(BaseModel):

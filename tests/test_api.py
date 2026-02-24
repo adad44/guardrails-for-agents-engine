@@ -161,3 +161,40 @@ def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
     assert email_delete_result["decision"] == "REQUIRE_APPROVAL"
     assert email_delete_result["policy_id"] == "COM-EMAIL-001"
     assert email_delete_result["requires_approval"] is True
+
+
+def test_simulation_mode_does_not_write_audit(client: TestClient) -> None:
+    client.post(
+        "/policies",
+        json={
+            "policy_id": "SIM-001",
+            "name": "deny",
+            "policy_format": "structured",
+            "definition": {"action_types": ["task.run"], "effect": "DENY", "reason": "blocked"},
+        },
+    )
+    sim_resp = client.post("/evaluate?simulation=true", json={"action_type": "task.run", "payload": {}})
+    assert sim_resp.status_code == 200
+    assert sim_resp.json()["mode"] == "simulation"
+
+    audit_resp = client.get("/audit")
+    assert audit_resp.status_code == 200
+    assert len(audit_resp.json()) == 0
+
+
+def test_replay_endpoint_re_evaluates_history(client: TestClient) -> None:
+    client.post(
+        "/policies",
+        json={
+            "policy_id": "SIM-002",
+            "name": "deny",
+            "policy_format": "structured",
+            "definition": {"action_types": ["job.execute"], "effect": "DENY", "reason": "blocked"},
+        },
+    )
+    client.post("/evaluate", json={"action_type": "job.execute", "payload": {}})
+
+    replay = client.get("/evaluate/replay?limit=5")
+    assert replay.status_code == 200
+    assert replay.json()["re_evaluated"] == 1
+    assert replay.json()["decisions"][0]["mode"] == "simulation"

@@ -14,6 +14,7 @@ from app.schemas import (
     PolicyCreate,
     PolicyResponse,
     PolicyUpdate,
+    ReplayResponse,
 )
 from app.seed import default_policies
 from app.service import create_policy, evaluate, get_policy, list_audit_logs, list_policies, update_policy
@@ -81,9 +82,35 @@ def disable_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> Re
 
 
 @app.post("/evaluate", response_model=EvaluationResponse)
-def evaluate_endpoint(action: ActionRequest, db: Session = Depends(get_db)) -> EvaluationResponse:
-    result = evaluate(db, action)
-    return EvaluationResponse(action_id=action.action_id, action_type=action.action_type, result=result)
+def evaluate_endpoint(
+    action: ActionRequest,
+    db: Session = Depends(get_db),
+    simulation: bool = Query(default=False),
+) -> EvaluationResponse:
+    result = evaluate(db, action, simulation=simulation)
+    mode = "simulation" if simulation else "live"
+    return EvaluationResponse(action_id=action.action_id, action_type=action.action_type, result=result, mode=mode)
+
+
+@app.get("/evaluate/replay", response_model=ReplayResponse)
+def replay_evaluations_endpoint(
+    db: Session = Depends(get_db),
+    limit: int = Query(default=25, ge=1, le=200),
+) -> ReplayResponse:
+    logs = list_audit_logs(db, limit=limit)
+    decisions: list[EvaluationResponse] = []
+    for log in logs:
+        action = ActionRequest.model_validate(log.action_payload)
+        result = evaluate(db, action, simulation=True)
+        decisions.append(
+            EvaluationResponse(
+                action_id=action.action_id,
+                action_type=action.action_type,
+                result=result,
+                mode="simulation",
+            )
+        )
+    return ReplayResponse(re_evaluated=len(decisions), decisions=decisions)
 
 
 @app.get("/audit", response_model=list[AuditLogResponse])
