@@ -139,6 +139,48 @@ def test_audit_records_written(client: TestClient) -> None:
     assert entries[0]["decision"]["decision"] == "REQUIRE_APPROVAL"
 
 
+def test_policy_scope_applies_by_tenant_and_workspace(client: TestClient) -> None:
+    client.post(
+        "/policies",
+        json={
+            "policy_id": "TEN-001",
+            "name": "Tenant A deny",
+            "priority": 300,
+            "tenant_id": "tenant-a",
+            "workspace": "prod",
+            "policy_format": "structured",
+            "definition": {
+                "action_types": ["deploy.start"],
+                "effect": "DENY",
+                "conditions": [{"field": "payload.environment", "operator": "eq", "value": "prod"}],
+                "reason": "tenant-a prod denied",
+            },
+        },
+    )
+
+    allow_other_tenant = client.post(
+        "/evaluate",
+        json={
+            "action_type": "deploy.start",
+            "payload": {"environment": "prod"},
+            "context": {"tenant_id": "tenant-b", "workspace": "prod"},
+        },
+    )
+    assert allow_other_tenant.status_code == 200
+    assert allow_other_tenant.json()["result"]["decision"] == "ALLOW"
+
+    deny_matching_scope = client.post(
+        "/evaluate",
+        json={
+            "action_type": "deploy.start",
+            "payload": {"environment": "prod"},
+            "context": {"tenant_id": "tenant-a", "workspace": "prod"},
+        },
+    )
+    assert deny_matching_scope.status_code == 200
+    assert deny_matching_scope.json()["result"]["decision"] == "DENY"
+
+
 def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
     seed_resp = client.post("/seed")
     assert seed_resp.status_code == 200

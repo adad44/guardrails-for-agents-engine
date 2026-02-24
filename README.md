@@ -76,7 +76,7 @@ Environment variables use prefix `GUARDRAILS_`:
 ## API
 
 - `GET /health`
-- `POST /policies`
+- `POST /policies` (supports `tenant_id` and `workspace` scoping; defaults to `*`)
 - `GET /policies`
 - `GET /policies/{policy_id}`
 - `PATCH /policies/{policy_id}`

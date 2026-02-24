@@ -45,6 +45,8 @@ def create_policy(db: Session, payload: PolicyCreate) -> Policy:
         source_text=payload.raw_policy,
         definition=compiled,
         priority=payload.priority,
+        tenant_id=payload.tenant_id,
+        workspace=payload.workspace,
         enabled=payload.enabled,
     )
     db.add(policy)
@@ -70,7 +72,7 @@ def update_policy(db: Session, policy: Policy, payload: PolicyUpdate) -> Policy:
         else:
             policy.definition = parse_structured_definition(definition)
 
-    for field in ("name", "description", "priority", "enabled"):
+    for field in ("name", "description", "priority", "tenant_id", "workspace", "enabled"):
         if field in updates:
             setattr(policy, field, updates[field])
 
