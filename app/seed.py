@@ -72,4 +72,31 @@ def default_policies() -> list[PolicyCreate]:
                 "modifications": {"redact_internal_ticket_ids": True},
             },
         ),
+        PolicyCreate(
+            policy_id="OPS-GIT-001",
+            name="Block force pushes",
+            description="Disallow git push --force operations.",
+            priority=1000,
+            policy_format="structured",
+            definition={
+                "action_types": ["git.push"],
+                "effect": "DENY",
+                "conditions": [{"field": "payload.force", "operator": "eq", "value": True}],
+                "reason": "Force push is prohibited by repository protection policy",
+            },
+        ),
+        PolicyCreate(
+            policy_id="COM-EMAIL-001",
+            name="Approval required for inbox deletion",
+            description="Require explicit approval before deleting inbox emails.",
+            priority=900,
+            policy_format="structured",
+            definition={
+                "action_types": ["email.delete"],
+                "effect": "REQUIRE_APPROVAL",
+                "conditions": [{"field": "payload.folder", "operator": "eq", "value": "inbox"}],
+                "reason": "Deleting inbox emails requires explicit approval",
+                "requires_approval": True,
+            },
+        ),
     ]

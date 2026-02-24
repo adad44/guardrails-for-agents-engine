@@ -137,3 +137,27 @@ def test_audit_records_written(client: TestClient) -> None:
     entries = audit_resp.json()
     assert len(entries) == 1
     assert entries[0]["decision"]["decision"] == "REQUIRE_APPROVAL"
+
+
+def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
+    seed_resp = client.post("/seed")
+    assert seed_resp.status_code == 200
+
+    eval_force_push = client.post(
+        "/evaluate",
+        json={"action_type": "git.push", "payload": {"force": True, "remote": "origin", "branch": "main"}},
+    )
+    assert eval_force_push.status_code == 200
+    force_push_result = eval_force_push.json()["result"]
+    assert force_push_result["decision"] == "DENY"
+    assert force_push_result["policy_id"] == "OPS-GIT-001"
+
+    eval_email_delete = client.post(
+        "/evaluate",
+        json={"action_type": "email.delete", "payload": {"folder": "inbox", "message_id": "abc-123"}},
+    )
+    assert eval_email_delete.status_code == 200
+    email_delete_result = eval_email_delete.json()["result"]
+    assert email_delete_result["decision"] == "REQUIRE_APPROVAL"
+    assert email_delete_result["policy_id"] == "COM-EMAIL-001"
+    assert email_delete_result["requires_approval"] is True

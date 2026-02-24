@@ -31,6 +31,8 @@ It is infrastructure, not an agent/chatbot.
   - Communication rules
   - Approval thresholds
   - Time-based rules
+  - Tool-action safety rules (example: deny `git.push` when `payload.force=true`)
+  - Destructive-action approval rules (example: require approval for `email.delete` in inbox)
 - Enforcement engine:
   - Action-type matching
   - Condition evaluation (numeric, equality, set-membership, time windows)
