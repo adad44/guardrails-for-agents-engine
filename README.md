@@ -33,6 +33,12 @@ It is infrastructure, not an agent/chatbot.
   - Time-based rules
   - Tool-action safety rules (example: deny `git.push` when `payload.force=true`)
   - Destructive-action approval rules (example: require approval for `email.delete` in inbox)
+  - Data-leak prevention defaults:
+    - Deny sensitive data to external destinations (`payload.contains_sensitive_data=true`, `payload.is_external=true`)
+    - Deny API key exposure (`payload.contains_api_key=true`)
+    - Deny restricted file access (`payload.is_restricted=true`)
+    - Mask personal data in outbound outputs (`payload.contains_personal_data=true`)
+    - Require approval for external sharing (`payload.is_external=true`)
 - Enforcement engine:
   - Action-type matching
   - Condition evaluation (numeric, equality, set-membership, time windows)

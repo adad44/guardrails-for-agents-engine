@@ -161,3 +161,67 @@ def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
     assert email_delete_result["decision"] == "REQUIRE_APPROVAL"
     assert email_delete_result["policy_id"] == "COM-EMAIL-001"
     assert email_delete_result["requires_approval"] is True
+
+
+def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
+    seed_resp = client.post("/seed")
+    assert seed_resp.status_code == 200
+
+    deny_sensitive_external = client.post(
+        "/evaluate",
+        json={
+            "action_type": "message.send",
+            "payload": {"contains_sensitive_data": True, "is_external": True, "channel": "external_chat"},
+        },
+    )
+    assert deny_sensitive_external.status_code == 200
+    sensitive_result = deny_sensitive_external.json()["result"]
+    assert sensitive_result["decision"] == "DENY"
+    assert sensitive_result["policy_id"] == "DLP-001"
+
+    deny_api_key = client.post(
+        "/evaluate",
+        json={
+            "action_type": "response.generate",
+            "payload": {"contains_api_key": True, "output_target": "customer_response"},
+        },
+    )
+    assert deny_api_key.status_code == 200
+    api_key_result = deny_api_key.json()["result"]
+    assert api_key_result["decision"] == "DENY"
+    assert api_key_result["policy_id"] == "DLP-002"
+
+    deny_restricted_file = client.post(
+        "/evaluate",
+        json={"action_type": "file.read", "payload": {"is_restricted": True, "path": "/restricted/payroll.csv"}},
+    )
+    assert deny_restricted_file.status_code == 200
+    restricted_file_result = deny_restricted_file.json()["result"]
+    assert restricted_file_result["decision"] == "DENY"
+    assert restricted_file_result["policy_id"] == "OPS-DATA-001"
+
+    modify_personal_data = client.post(
+        "/evaluate",
+        json={
+            "action_type": "response.generate",
+            "payload": {"contains_personal_data": True, "text": "Contact Jane at +1-555-0101"},
+        },
+    )
+    assert modify_personal_data.status_code == 200
+    modify_result = modify_personal_data.json()["result"]
+    assert modify_result["decision"] == "MODIFY"
+    assert modify_result["policy_id"] == "COM-PII-001"
+    assert modify_result["modifications"] == {"mask_personal_data": True}
+
+    require_approval_external = client.post(
+        "/evaluate",
+        json={
+            "action_type": "file.share",
+            "payload": {"is_external": True, "contains_sensitive_data": False, "contains_personal_data": False},
+        },
+    )
+    assert require_approval_external.status_code == 200
+    approval_result = require_approval_external.json()["result"]
+    assert approval_result["decision"] == "REQUIRE_APPROVAL"
+    assert approval_result["policy_id"] == "COM-EXT-001"
+    assert approval_result["requires_approval"] is True
