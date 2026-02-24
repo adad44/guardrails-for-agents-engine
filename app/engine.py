@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 from dateutil import parser as date_parser
 
 from app.models import Policy
-from app.schemas import ActionRequest, DecisionResponse, DecisionType, MatchedPolicy
+from app.schemas import ActionRequest, DecisionResponse, DecisionTraceStep, DecisionType, MatchedPolicy
 
 SEVERITY_ORDER = {
     DecisionType.DENY: 4,
@@ -130,14 +130,21 @@ def _merge_modifications(matched: List[MatchedPolicy]) -> Dict[str, Any]:
     return merged
 
 
-def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
+def _resolve_decision(matched: List[MatchedPolicy], trace: List[DecisionTraceStep]) -> DecisionResponse:
     if not matched:
+        trace.append(
+            DecisionTraceStep(
+                step="resolve",
+                details={"decision": DecisionType.ALLOW.value, "reason": "no policies matched"},
+            )
+        )
         return DecisionResponse(
             decision=DecisionType.ALLOW,
             reason="No active policy restrictions matched this action.",
             requires_approval=False,
             explanation="Action allowed by default because no policy conditions were triggered.",
             matched_policies=[],
+            trace=trace,
         )
 
     sorted_by_priority = sorted(matched, key=lambda x: x.priority, reverse=True)
@@ -154,6 +161,18 @@ def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
         f"(DENY > REQUIRE_APPROVAL > MODIFY > ALLOW). Top priority={top_priority}; effects at this priority: {effect_set}."
     )
 
+    trace.append(
+        DecisionTraceStep(
+            step="resolve",
+            details={
+                "winner_policy_id": winner.policy_id,
+                "winner_effect": winner.effect.value,
+                "top_priority": top_priority,
+                "considered_policy_ids": [mp.policy_id for mp in sorted_by_priority],
+            },
+        )
+    )
+
     return DecisionResponse(
         decision=winner.effect,
         reason=winner.reason,
@@ -162,18 +181,41 @@ def _resolve_decision(matched: List[MatchedPolicy]) -> DecisionResponse:
         modifications=modifications if winner.effect == DecisionType.MODIFY else {},
         matched_policies=sorted_by_priority,
         explanation=explanation,
+        trace=trace,
     )
 
 
 def evaluate_action(action: ActionRequest, policies: List[Policy]) -> DecisionResponse:
     action_data = _normalize_action(action)
     matched: List[MatchedPolicy] = []
+    trace: List[DecisionTraceStep] = [
+        DecisionTraceStep(
+            step="normalize_action",
+            details={"action_type": action_data.get("action_type"), "action_id": action_data.get("action_id")},
+        )
+    ]
 
-    for policy in policies:
+    sorted_policies = sorted(policies, key=lambda p: (-p.priority, p.policy_id))
+    for policy in sorted_policies:
         if not policy.enabled:
+            trace.append(DecisionTraceStep(step="policy_skipped", details={"policy_id": policy.policy_id, "reason": "disabled"}))
             continue
+
         definition = policy.definition or {}
-        if not _matches_policy(action_data, definition):
+        applies = _matches_policy(action_data, definition)
+        trace.append(
+            DecisionTraceStep(
+                step="policy_evaluated",
+                details={
+                    "policy_id": policy.policy_id,
+                    "priority": policy.priority,
+                    "effect": definition.get("effect"),
+                    "matched": applies,
+                },
+            )
+        )
+
+        if not applies:
             continue
 
         matched.append(
@@ -188,4 +230,4 @@ def evaluate_action(action: ActionRequest, policies: List[Policy]) -> DecisionRe
             )
         )
 
-    return _resolve_decision(matched)
+    return _resolve_decision(matched, trace)

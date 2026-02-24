@@ -115,6 +115,11 @@ class MatchedPolicy(BaseModel):
     requires_approval: bool = False
 
 
+class DecisionTraceStep(BaseModel):
+    step: str
+    details: Dict[str, Any] = Field(default_factory=dict)
+
+
 class DecisionResponse(BaseModel):
     decision: DecisionType
     reason: str
@@ -123,6 +128,7 @@ class DecisionResponse(BaseModel):
     modifications: Dict[str, Any] = Field(default_factory=dict)
     matched_policies: List[MatchedPolicy] = Field(default_factory=list)
     explanation: str
+    trace: List[DecisionTraceStep] = Field(default_factory=list)
 
 
 class EvaluationResponse(BaseModel):
