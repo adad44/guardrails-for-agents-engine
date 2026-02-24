@@ -43,8 +43,23 @@ def create_policy_endpoint(payload: PolicyCreate, db: Session = Depends(get_db))
 
 
 @app.get("/policies", response_model=list[PolicyResponse])
-def list_policies_endpoint(db: Session = Depends(get_db)) -> list[PolicyResponse]:
-    return [PolicyResponse.model_validate(p) for p in list_policies(db)]
+def list_policies_endpoint(
+    db: Session = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    enabled: bool | None = Query(default=None),
+    sort_by: str = Query(default="priority", pattern="^(priority|policy_id|created_at)$"),
+    sort_order: str = Query(default="desc", pattern="^(asc|desc)$"),
+) -> list[PolicyResponse]:
+    policies = list_policies(
+        db,
+        limit=limit,
+        offset=offset,
+        enabled=enabled,
+        sort_by=sort_by,
+        sort_order=sort_order,
+    )
+    return [PolicyResponse.model_validate(p) for p in policies]
 
 
 @app.get("/policies/{policy_id}", response_model=PolicyResponse)

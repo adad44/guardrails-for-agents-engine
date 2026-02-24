@@ -225,3 +225,34 @@ def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
     assert approval_result["decision"] == "REQUIRE_APPROVAL"
     assert approval_result["policy_id"] == "COM-EXT-001"
     assert approval_result["requires_approval"] is True
+
+
+def test_list_policies_supports_pagination_filter_and_sort(client: TestClient) -> None:
+    for idx in range(5):
+        create_resp = client.post(
+            "/policies",
+            json={
+                "policy_id": f"P-{idx}",
+                "name": f"Policy {idx}",
+                "priority": 100 + idx,
+                "enabled": idx % 2 == 0,
+                "policy_format": "structured",
+                "definition": {
+                    "action_types": ["task.run"],
+                    "effect": "ALLOW",
+                    "conditions": [],
+                    "reason": "Allow task",
+                },
+            },
+        )
+        assert create_resp.status_code == 201
+
+    filtered = client.get("/policies", params={"enabled": True, "sort_by": "policy_id", "sort_order": "asc"})
+    assert filtered.status_code == 200
+    filtered_ids = [p["policy_id"] for p in filtered.json()]
+    assert filtered_ids == ["P-0", "P-2", "P-4"]
+
+    paged = client.get("/policies", params={"sort_by": "policy_id", "sort_order": "asc", "offset": 1, "limit": 2})
+    assert paged.status_code == 200
+    paged_ids = [p["policy_id"] for p in paged.json()]
+    assert paged_ids == ["P-1", "P-2"]

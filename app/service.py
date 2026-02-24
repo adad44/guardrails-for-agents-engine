@@ -53,8 +53,26 @@ def create_policy(db: Session, payload: PolicyCreate) -> Policy:
     return policy
 
 
-def list_policies(db: Session) -> list[Policy]:
-    return list(db.execute(select(Policy).order_by(Policy.priority.desc(), Policy.policy_id)).scalars().all())
+def list_policies(
+    db: Session,
+    *,
+    limit: int = 50,
+    offset: int = 0,
+    enabled: bool | None = None,
+    sort_by: str = "priority",
+    sort_order: str = "desc",
+) -> list[Policy]:
+    allowed_sorts = {"priority": Policy.priority, "policy_id": Policy.policy_id, "created_at": Policy.created_at}
+    sort_col = allowed_sorts.get(sort_by, Policy.priority)
+
+    query = select(Policy)
+    if enabled is not None:
+        query = query.where(Policy.enabled.is_(enabled))
+
+    order_col = sort_col.desc() if sort_order == "desc" else sort_col.asc()
+    query = query.order_by(order_col, Policy.policy_id.asc()).offset(offset).limit(limit)
+
+    return list(db.execute(query).scalars().all())
 
 
 def get_policy(db: Session, policy_id: str) -> Optional[Policy]:
