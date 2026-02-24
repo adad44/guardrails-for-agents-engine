@@ -132,13 +132,21 @@ class EvaluationResponse(BaseModel):
 
 
 class AuditLogResponse(BaseModel):
+    id: int
     action_id: Optional[str]
     action_type: str
+    action_payload: Dict[str, Any]
     decision: Dict[str, Any]
     matched_policies: List[Dict[str, Any]]
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class AuditReplayResponse(BaseModel):
+    audit_id: int
+    replayed_action: ActionRequest
+    replay_result: DecisionResponse
 
 
 class HealthResponse(BaseModel):

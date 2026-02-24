@@ -97,7 +97,15 @@ def evaluate(db: Session, action: ActionRequest) -> DecisionResponse:
     return result
 
 
-def list_audit_logs(db: Session, limit: int = 50) -> list[AuditLog]:
+def list_audit_logs(db: Session, limit: int = 50, offset: int = 0, action_type: str | None = None) -> list[AuditLog]:
+    stmt = select(AuditLog)
+    if action_type:
+        stmt = stmt.where(AuditLog.action_type == action_type)
+
     return list(
-        db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)).scalars().all()
+        db.execute(stmt.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).offset(offset).limit(limit)).scalars().all()
     )
+
+
+def get_audit_log(db: Session, audit_id: int) -> Optional[AuditLog]:
+    return db.execute(select(AuditLog).where(AuditLog.id == audit_id)).scalar_one_or_none()

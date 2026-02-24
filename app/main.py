@@ -9,6 +9,7 @@ from app.db import Base, engine, get_db
 from app.schemas import (
     ActionRequest,
     AuditLogResponse,
+    AuditReplayResponse,
     EvaluationResponse,
     HealthResponse,
     PolicyCreate,
@@ -16,7 +17,7 @@ from app.schemas import (
     PolicyUpdate,
 )
 from app.seed import default_policies
-from app.service import create_policy, evaluate, get_policy, list_audit_logs, list_policies, update_policy
+from app.service import create_policy, evaluate, get_audit_log, get_policy, list_audit_logs, list_policies, update_policy
 
 
 @asynccontextmanager
@@ -90,8 +91,24 @@ def evaluate_endpoint(action: ActionRequest, db: Session = Depends(get_db)) -> E
 def list_audit_logs_endpoint(
     db: Session = Depends(get_db),
     limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    action_type: str | None = Query(default=None),
 ) -> list[AuditLogResponse]:
-    return [AuditLogResponse.model_validate(log) for log in list_audit_logs(db, limit=limit)]
+    return [
+        AuditLogResponse.model_validate(log)
+        for log in list_audit_logs(db, limit=limit, offset=offset, action_type=action_type)
+    ]
+
+
+@app.post("/audit/{audit_id}/replay", response_model=AuditReplayResponse)
+def replay_audit_endpoint(audit_id: int, db: Session = Depends(get_db)) -> AuditReplayResponse:
+    audit = get_audit_log(db, audit_id)
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit log not found")
+
+    action = ActionRequest.model_validate(audit.action_payload)
+    replay_result = evaluate(db, action)
+    return AuditReplayResponse(audit_id=audit_id, replayed_action=action, replay_result=replay_result)
 
 
 @app.post("/seed", response_model=list[PolicyResponse])

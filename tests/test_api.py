@@ -137,6 +137,40 @@ def test_audit_records_written(client: TestClient) -> None:
     entries = audit_resp.json()
     assert len(entries) == 1
     assert entries[0]["decision"]["decision"] == "REQUIRE_APPROVAL"
+    assert entries[0]["action_payload"]["action_type"] == "deploy.start"
+
+
+def test_audit_supports_pagination_filters_and_replay(client: TestClient) -> None:
+    client.post(
+        "/policies",
+        json={
+            "policy_id": "OPS-REPLAY-001",
+            "name": "Deny dangerous deploy",
+            "priority": 200,
+            "policy_format": "structured",
+            "definition": {
+                "action_types": ["deploy.start"],
+                "effect": "DENY",
+                "conditions": [{"field": "payload.environment", "operator": "eq", "value": "prod"}],
+                "reason": "Prod deploy blocked in test",
+            },
+        },
+    )
+
+    client.post("/evaluate", json={"action_type": "deploy.start", "payload": {"environment": "prod"}})
+    client.post("/evaluate", json={"action_type": "message.send", "payload": {"channel": "internal"}})
+
+    filtered = client.get("/audit", params={"action_type": "deploy.start", "limit": 1, "offset": 0})
+    assert filtered.status_code == 200
+    rows = filtered.json()
+    assert len(rows) == 1
+    assert rows[0]["action_type"] == "deploy.start"
+
+    replay_resp = client.post(f"/audit/{rows[0]['id']}/replay")
+    assert replay_resp.status_code == 200
+    replay_body = replay_resp.json()
+    assert replay_body["audit_id"] == rows[0]["id"]
+    assert replay_body["replay_result"]["decision"] == "DENY"
 
 
 def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
