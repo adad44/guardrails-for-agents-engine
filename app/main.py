@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db import Base, engine, get_db
@@ -10,6 +10,7 @@ from app.schemas import (
     ActionRequest,
     AuditLogResponse,
     EvaluationResponse,
+    ErrorResponse,
     HealthResponse,
     PolicyCreate,
     PolicyResponse,
@@ -33,7 +34,12 @@ def health() -> HealthResponse:
     return HealthResponse()
 
 
-@app.post("/policies", response_model=PolicyResponse, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/policies",
+    response_model=PolicyResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={400: {"model": ErrorResponse, "description": "Invalid policy payload"}},
+)
 def create_policy_endpoint(payload: PolicyCreate, db: Session = Depends(get_db)) -> PolicyResponse:
     try:
         policy = create_policy(db, payload)
@@ -47,7 +53,11 @@ def list_policies_endpoint(db: Session = Depends(get_db)) -> list[PolicyResponse
     return [PolicyResponse.model_validate(p) for p in list_policies(db)]
 
 
-@app.get("/policies/{policy_id}", response_model=PolicyResponse)
+@app.get(
+    "/policies/{policy_id}",
+    response_model=PolicyResponse,
+    responses={404: {"model": ErrorResponse, "description": "Policy not found"}},
+)
 def get_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> PolicyResponse:
     policy = get_policy(db, policy_id)
     if not policy:
@@ -55,7 +65,11 @@ def get_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> Policy
     return PolicyResponse.model_validate(policy)
 
 
-@app.patch("/policies/{policy_id}", response_model=PolicyResponse)
+@app.patch(
+    "/policies/{policy_id}",
+    response_model=PolicyResponse,
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
+)
 def update_policy_endpoint(policy_id: str, payload: PolicyUpdate, db: Session = Depends(get_db)) -> PolicyResponse:
     policy = get_policy(db, policy_id)
     if not policy:
@@ -68,7 +82,11 @@ def update_policy_endpoint(policy_id: str, payload: PolicyUpdate, db: Session = 
     return PolicyResponse.model_validate(updated)
 
 
-@app.delete("/policies/{policy_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/policies/{policy_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"model": ErrorResponse, "description": "Policy not found"}},
+)
 def disable_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> Response:
     policy = get_policy(db, policy_id)
     if not policy:
@@ -81,7 +99,20 @@ def disable_policy_endpoint(policy_id: str, db: Session = Depends(get_db)) -> Re
 
 
 @app.post("/evaluate", response_model=EvaluationResponse)
-def evaluate_endpoint(action: ActionRequest, db: Session = Depends(get_db)) -> EvaluationResponse:
+def evaluate_endpoint(
+    action: ActionRequest = Body(
+        ...,
+        examples=[
+            {
+                "action_id": "act-123",
+                "action_type": "transaction.create",
+                "payload": {"amount": 1250, "currency": "USD"},
+                "context": {"tenant_id": "tenant-a"},
+            }
+        ],
+    ),
+    db: Session = Depends(get_db),
+) -> EvaluationResponse:
     result = evaluate(db, action)
     return EvaluationResponse(action_id=action.action_id, action_type=action.action_type, result=result)
 

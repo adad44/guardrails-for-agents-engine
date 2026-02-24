@@ -141,5 +141,9 @@ class AuditLogResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ErrorResponse(BaseModel):
+    detail: str
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"

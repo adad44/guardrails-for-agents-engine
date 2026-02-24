@@ -163,6 +163,16 @@ def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
     assert email_delete_result["requires_approval"] is True
 
 
+def test_openapi_includes_error_schema_for_policy_routes(client: TestClient) -> None:
+    openapi = client.get("/openapi.json")
+    assert openapi.status_code == 200
+    paths = openapi.json()["paths"]
+
+    post_policy = paths["/policies"]["post"]
+    assert "400" in post_policy["responses"]
+    assert post_policy["responses"]["400"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
+
+
 def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
     seed_resp = client.post("/seed")
     assert seed_resp.status_code == 200
