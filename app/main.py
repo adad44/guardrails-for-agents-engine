@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db import Base, engine, get_db
+from app.migrations import apply_schema_migrations
 from app.schemas import (
     ActionRequest,
     AuditLogResponse,
@@ -22,6 +23,7 @@ from app.service import create_policy, evaluate, get_policy, list_audit_logs, li
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    apply_schema_migrations(engine)
     yield
 
 

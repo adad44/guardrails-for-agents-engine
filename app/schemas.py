@@ -60,6 +60,10 @@ class PolicyCreate(BaseModel):
     name: str
     description: Optional[str] = None
     priority: int = 100
+    version: int = 1
+    supersedes_policy_id: Optional[str] = None
+    activation_status: Literal["active", "staged", "rolled_back"] = "active"
+    rollback_of_policy_id: Optional[str] = None
     enabled: bool = True
     policy_format: PolicyFormat = PolicyFormat.STRUCTURED
     definition: Optional[Union[StructuredPolicyDefinition, Dict[str, Any]]] = None
@@ -87,6 +91,11 @@ class PolicyResponse(BaseModel):
     name: str
     description: Optional[str]
     priority: int
+    version: int
+    supersedes_policy_id: Optional[str]
+    activation_status: str
+    activated_at: Optional[datetime]
+    rollback_of_policy_id: Optional[str]
     enabled: bool
     policy_format: str
     definition: Dict[str, Any]

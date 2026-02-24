@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import select
@@ -37,6 +38,7 @@ def create_policy(db: Session, payload: PolicyCreate) -> Policy:
         raise ValueError(f"Policy '{payload.policy_id}' already exists")
 
     compiled = _compile_policy(payload)
+    activated_at = datetime.now(timezone.utc) if payload.activation_status == "active" else None
     policy = Policy(
         policy_id=payload.policy_id,
         name=payload.name,
@@ -45,6 +47,11 @@ def create_policy(db: Session, payload: PolicyCreate) -> Policy:
         source_text=payload.raw_policy,
         definition=compiled,
         priority=payload.priority,
+        version=payload.version,
+        supersedes_policy_id=payload.supersedes_policy_id,
+        activation_status=payload.activation_status,
+        activated_at=activated_at,
+        rollback_of_policy_id=payload.rollback_of_policy_id,
         enabled=payload.enabled,
     )
     db.add(policy)
@@ -81,7 +88,11 @@ def update_policy(db: Session, policy: Policy, payload: PolicyUpdate) -> Policy:
 
 
 def evaluate(db: Session, action: ActionRequest) -> DecisionResponse:
-    policies = list(db.execute(select(Policy).where(Policy.enabled.is_(True))).scalars().all())
+    policies = list(
+        db.execute(
+            select(Policy).where(Policy.enabled.is_(True), Policy.activation_status == "active")
+        ).scalars().all()
+    )
     result = evaluate_action(action, policies)
 
     audit = AuditLog(

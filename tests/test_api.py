@@ -161,3 +161,28 @@ def test_seed_includes_git_and_email_guardrails(client: TestClient) -> None:
     assert email_delete_result["decision"] == "REQUIRE_APPROVAL"
     assert email_delete_result["policy_id"] == "COM-EMAIL-001"
     assert email_delete_result["requires_approval"] is True
+
+
+def test_staged_policy_not_used_in_live_evaluation(client: TestClient) -> None:
+    create_resp = client.post(
+        "/policies",
+        json={
+            "policy_id": "VER-001-v2",
+            "name": "staged block",
+            "policy_format": "structured",
+            "activation_status": "staged",
+            "version": 2,
+            "definition": {
+                "action_types": ["transaction.create"],
+                "effect": "DENY",
+                "conditions": [{"field": "payload.amount", "operator": "gt", "value": 100}],
+                "reason": "staged only",
+            },
+        },
+    )
+    assert create_resp.status_code == 201
+    assert create_resp.json()["activation_status"] == "staged"
+
+    eval_resp = client.post("/evaluate", json={"action_type": "transaction.create", "payload": {"amount": 200}})
+    assert eval_resp.status_code == 200
+    assert eval_resp.json()["result"]["decision"] == "ALLOW"
