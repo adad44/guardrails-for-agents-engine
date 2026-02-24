@@ -19,6 +19,8 @@ class Policy(Base):
     policy_format: Mapped[str] = mapped_column(String(32), default="structured")
     source_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     definition: Mapped[Dict[str, Any]] = mapped_column(JSON)
+    tenant_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    workspace_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     priority: Mapped[int] = mapped_column(Integer, default=100, index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

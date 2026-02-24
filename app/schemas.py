@@ -59,6 +59,8 @@ class PolicyCreate(BaseModel):
     policy_id: str
     name: str
     description: Optional[str] = None
+    tenant_id: Optional[str] = None
+    workspace_id: Optional[str] = None
     priority: int = 100
     enabled: bool = True
     policy_format: PolicyFormat = PolicyFormat.STRUCTURED
@@ -86,6 +88,8 @@ class PolicyResponse(BaseModel):
     policy_id: str
     name: str
     description: Optional[str]
+    tenant_id: Optional[str]
+    workspace_id: Optional[str]
     priority: int
     enabled: bool
     policy_format: str

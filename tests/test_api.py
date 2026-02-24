@@ -225,3 +225,44 @@ def test_seed_enforces_data_leak_guardrails(client: TestClient) -> None:
     assert approval_result["decision"] == "REQUIRE_APPROVAL"
     assert approval_result["policy_id"] == "COM-EXT-001"
     assert approval_result["requires_approval"] is True
+
+
+def test_policy_scoped_by_tenant_and_workspace(client: TestClient) -> None:
+    create_resp = client.post(
+        "/policies",
+        json={
+            "policy_id": "TEN-001",
+            "name": "tenant scoped deny",
+            "tenant_id": "tenant-a",
+            "workspace_id": "prod",
+            "policy_format": "structured",
+            "definition": {
+                "action_types": ["deploy.start"],
+                "effect": "DENY",
+                "reason": "tenant prod deny",
+            },
+        },
+    )
+    assert create_resp.status_code == 201
+
+    out_of_scope = client.post(
+        "/evaluate",
+        json={
+            "action_type": "deploy.start",
+            "payload": {},
+            "context": {"tenant_id": "tenant-b", "workspace_id": "prod"},
+        },
+    )
+    assert out_of_scope.status_code == 200
+    assert out_of_scope.json()["result"]["decision"] == "ALLOW"
+
+    in_scope = client.post(
+        "/evaluate",
+        json={
+            "action_type": "deploy.start",
+            "payload": {},
+            "context": {"tenant_id": "tenant-a", "workspace_id": "prod"},
+        },
+    )
+    assert in_scope.status_code == 200
+    assert in_scope.json()["result"]["decision"] == "DENY"

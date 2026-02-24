@@ -41,6 +41,8 @@ def create_policy(db: Session, payload: PolicyCreate) -> Policy:
         policy_id=payload.policy_id,
         name=payload.name,
         description=payload.description,
+        tenant_id=payload.tenant_id,
+        workspace_id=payload.workspace_id,
         policy_format=payload.policy_format.value,
         source_text=payload.raw_policy,
         definition=compiled,
@@ -80,9 +82,20 @@ def update_policy(db: Session, policy: Policy, payload: PolicyUpdate) -> Policy:
     return policy
 
 
+def _in_scope(policy: Policy, action: ActionRequest) -> bool:
+    tenant = action.context.get("tenant_id")
+    workspace = action.context.get("workspace_id")
+    if policy.tenant_id and policy.tenant_id != tenant:
+        return False
+    if policy.workspace_id and policy.workspace_id != workspace:
+        return False
+    return True
+
+
 def evaluate(db: Session, action: ActionRequest) -> DecisionResponse:
     policies = list(db.execute(select(Policy).where(Policy.enabled.is_(True))).scalars().all())
-    result = evaluate_action(action, policies)
+    scoped_policies = [p for p in policies if _in_scope(p, action)]
+    result = evaluate_action(action, scoped_policies)
 
     audit = AuditLog(
         action_id=action.action_id,
